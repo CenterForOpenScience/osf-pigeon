@@ -388,6 +388,14 @@ class TestUpload:
             return json.loads(fp.read())
 
     @pytest.fixture
+    def metadata_no_registered_from(self):
+        with open(
+            os.path.join(HERE, "fixtures/metadata-resp-without-registered-from.json"),
+            "rb",
+        ) as fp:
+            return json.loads(fp.read())
+
+    @pytest.fixture
     def temp_dir(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             yield temp_dir
@@ -466,6 +474,74 @@ class TestUpload:
                     "osf_registration_schema": "Open-Ended Registration",
                     "source": "http://localhost:5000/8gqkv/",
                     "osf_project": "http://localhost:8000/v2/nodes/g752b/",
+                    "creator": ["John Tordoff"],
+                    "affiliated_institutions": ["The Center For Open Science [Stage]"],
+                    "osf_subjects": ["Life Sciences"],
+                    "children": [
+                        f"https://archive.org/details/"
+                        f"osf-registrations-hu68d-{settings.ID_VERSION}",
+                        f"https://archive.org/details/"
+                        f"osf-registrations-puxmb-{settings.ID_VERSION}",
+                    ],
+                    "parent": f"https://archive.org/details/"
+                    f"osf-registrations-dgkjr-{settings.ID_VERSION}",
+                    "license": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+                },
+                secret_key=settings.IA_SECRET_KEY,
+                access_key=settings.IA_ACCESS_KEY,
+            )
+
+    async def test_no_registered_from_upload(
+        self,
+        mock_ia_client,
+        guid,
+        registration_children_sparse,
+        biblio_contribs,
+        metadata_no_registered_from,
+        institutions_json,
+        subjects_json,
+        temp_dir,
+    ):
+        with aioresponses() as m:
+            m.add(
+                f"{settings.OSF_API_URL}v2/registrations/8gqkv/children/",
+                body=registration_children_sparse,
+            )
+            m.add(
+                f"{settings.OSF_API_URL}v2/registrations/8gqkv/contributors/"
+                f"?filter%5Bbibliographic%5D=true",
+                body=biblio_contribs,
+            )
+            m.add(
+                f"{settings.OSF_API_URL}v2/registrations/8gqkv/institutions/",
+                body=institutions_json,
+            )
+            m.add(
+                f"{settings.OSF_API_URL}v2/registrations/8gqkv/subjects/",
+                body=subjects_json,
+            )
+            await upload(
+                guid,
+                temp_dir,
+                metadata_no_registered_from,
+            )
+
+            mock_ia_client.session.get_item.assert_called_with("guid0")
+            mock_ia_client.item.upload.assert_called_with(
+                f"{temp_dir}/bag.zip",
+                metadata={
+                    "collection": f"osf-registration-providers-osf-{settings.ID_VERSION}",
+                    "publisher": "Center for Open Science",
+                    "osf_registration_doi": "10.70102/osf.io/guid0",
+                    "title": "Test Component",
+                    "description": "Test Description",
+                    "osf_category": "",
+                    "osf_tags": [],
+                    "date": "2017-12-20",
+                    "article_doi": "",
+                    "osf_registry": "OSF Registries",
+                    "osf_registration_schema": "Open-Ended Registration",
+                    "source": "http://localhost:5000/8gqkv/",
                     "creator": ["John Tordoff"],
                     "affiliated_institutions": ["The Center For Open Science [Stage]"],
                     "osf_subjects": ["Life Sciences"],
