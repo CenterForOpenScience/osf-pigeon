@@ -146,6 +146,7 @@ async def get_metadata_for_ia_item(json_metadata):
     )
     attributes = json_metadata["data"]["attributes"]
     article_doi = json_metadata["data"]["attributes"]["article_doi"]
+    registered_from = json_metadata["data"]["relationships"]["registered_from"]
     ia_metadata = {
         "publisher": "Center for Open Science",
         "osf_registration_doi": doi,
@@ -163,11 +164,11 @@ async def get_metadata_for_ia_item(json_metadata):
         "osf_registration_schema": embeds["registration_schema"]["data"]["attributes"][
             "name"
         ],
-        "osf_project":
-            json_metadata["data"]["relationships"]["registered_from"]["links"]["related"]["href"],
         "source": json_metadata["data"]["links"]["html"],
         **relationship_data,
     }
+    if registered_from["data"]:
+        ia_metadata["osf_project"] = registered_from["links"]["related"]["href"]
     return ia_metadata
 
 
